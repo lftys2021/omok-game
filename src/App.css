@@ -1,0 +1,534 @@
+:root {
+  --board-bg: #e3bc7a;
+  --line-color: #333;
+  --cell-size: 35px; /* 선 사이의 간격 */
+  --stone-size: 30px; /* 돌의 지름 (간격보다 약간 작게) */
+}
+
+.game-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: 'Arial', sans-serif;
+  background-color: #f5f5f5;
+  min-height: 100vh;
+  padding: 40px;
+}
+
+header {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+
+.winner-msg { color: #e74c3c; animation: bounce 0.5s infinite alternate; }
+@keyframes bounce { from { transform: scale(1); } to { transform: scale(1.1); } }
+
+.reset-btn {
+  padding: 8px 16px;
+  cursor: pointer;
+  background: #333;
+  color: white;
+  border: none;
+  border-radius: 4px;
+}
+
+/* 바둑판 컨테이너 */
+.board-wrapper {
+  position: relative;
+  width: 90vw; /* 모바일에서는 화면 너비의 90% */
+  height: 90vw;
+  max-width: 600px; /* 최대 크기 제한 */
+  max-height: 600px;
+  margin: 0 auto;
+  background-color: #e3bc7a;
+  border: 1px solid #333;
+  /* 중요: 내부 요소들이 정확히 겹치도록 정렬 */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* 배경 그리드 레이어 */
+.board-background {
+  position: absolute;
+  /* 테두리 안쪽으로 선이 꽉 차도록 설정 */
+  width: calc(100% / 19 * 18); 
+  height: calc(100% / 19 * 18);
+  display: flex;
+  flex-direction: column;
+  pointer-events: none; /* 클릭 방해 금지 */
+}
+
+/* 교차점(돌이 놓이는) 레이어 */
+.intersection-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  z-index: 5; /* 돌이 선 위에 오도록 */
+}
+
+/* 그리드 셀 (선) */
+.grid-row {
+  display: flex;
+  flex: 1;
+}
+
+.grid-cell {
+  flex: 1;
+  border: 0.5px solid #333;
+}
+
+/* 교차점 행과 칸 */
+.int-row {
+  display: flex;
+  flex: 1;
+}
+
+.square {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative; /* 돌의 위치 기준 */
+}
+
+.next-player {
+  display: flex;
+  flex-direction: row; /* 가로 방향 배치 */
+  align-items: center; /* 텍스트와 돌의 높이 중앙 맞춤 */
+  gap: 12px; /* 텍스트와 돌 사이의 여유 공간 */
+  margin-bottom: 10px;
+}
+
+.next-player h3 {
+  margin: 0; /* 기본 마진 제거해서 정렬 흐트러짐 방지 */
+  line-height: 1;
+}
+
+.next-player div {
+  margin: 102px; /* 기본 마진 제거해서 정렬 흐트러짐 방지 */
+  line-height: 1;
+}
+
+/* 돌(Stone) 공통 스타일 */
+.stone {
+  /* 부모인 .square 크기의 90%만큼 차지하여 화면이 작아지면 자동으로 축소됨 */
+  width: 85%;
+  height: 85%;
+  border-radius: 50%;
+  z-index: 10;
+}
+
+.stone.black {
+  background: radial-gradient(circle at 30% 30%, #444, #000);
+}
+
+.stone.white {
+  background: radial-gradient(circle at 30% 30%, #fff, #ccc);
+}
+
+/* App.css에 추가/수정 */
+/* 기본 레이아웃: 가로가 좁은 환경(모바일)에서는 세로로 배치 */
+.main-layout {
+  display: flex;
+  width: 100%;
+  min-height: 80vh;
+  transition: all 0.3s ease-in-out; /* 레이아웃 변화를 부드럽게 */
+  gap: 0;
+}
+
+.game-section {
+  flex: 1; /* 사이드바를 제외한 남은 공간을 모두 차지 */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+  position: relative;
+  min-width: 0; /* flex 자식 요소의 너비 깨짐 방지 */
+}
+
+/* 데스크톱 환경 (가로 1024px 이상) */
+@media (min-width: 1024px) or (orientation: landscape) {
+  .main-layout {
+    flex-direction: column; /* 세로 배치로 변경 */
+  }
+
+  .board-wrapper {
+    /* 가로 모드에서는 높이를 기준으로 크기를 조절하여 화면 이탈 방지 */
+    width: 70vh; 
+    height: 70vh;
+  }
+
+  .history-sidebar {
+    width: 100%;
+    max-height: 250px; /* 높이 제한 */
+    border-left: none;
+    border-top: 1px solid #ddd;
+  }
+}
+
+/* 바둑판 반응형 핵심 */
+.board-wrapper {
+  position: relative;
+  width: 95vw;
+  height: 95vw;
+  max-width: 600px;
+  max-height: 600px;
+  margin: 0 auto;
+  background-color: #e3bc7a;
+  border: 1px solid #333; /* 테두리 */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.history-sidebar {
+  width: 280px; /* 열렸을 때 너비 */
+  height: 100%;
+  background-color: #fdfdfd;
+  border-left: 1px solid #e0e0e0;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.3s ease-in-out, width 0.3s ease-in-out;
+  overflow: hidden; /* 닫힐 때 내용 숨김 */
+}
+
+/* 사이드바 헤더 (닫기 버튼 포함) */
+.sidebar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px;
+  background: #f1f1f1;
+  border-bottom: 1px solid #ddd;
+}
+
+.sidebar-header h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: #333;
+}
+
+.history-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.history-item {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #eee;
+  border-radius: 6px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+
+.history-item:hover {
+  background: #f0f7ff;
+  border-color: #3498db;
+}
+
+/* 사이드바가 닫혔을 때의 상태 (부모 제어용) */
+.sidebar-closed .history-sidebar {
+  width: 0;
+  border: none;
+}
+
+.history-item.active {
+  background: #333;
+  color: white;
+  border-color: #333;
+}
+
+/* 기록 보기 토글 버튼 (Game Section 내부) */
+.sidebar-toggle-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 10;
+  padding: 8px 16px;
+  background: #34495e;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+}
+
+.sidebar-toggle-btn:hover {
+  background: #2c3e50;
+}
+
+.undo-btn {
+  padding: 12px;
+  background: #e74c3c;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.undo-btn:hover {
+  background: #c0392b;
+}
+
+/* 메뉴 스타일 */
+.menu-bg {
+  justify-content: center;
+  background: linear-gradient(135deg, #e3bc7a 0%, #c69c5a 100%);
+}
+
+.menu-card {
+  background: white;
+  padding: 40px;
+  border-radius: 20px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+  text-align: center;
+  width: 350px;
+}
+
+.menu-item {
+  margin-bottom: 25px;
+}
+
+.menu-item p {
+  font-weight: bold;
+  margin-bottom: 10px;
+  color: #333;
+}
+
+.btn-group {
+  display: flex;
+  gap: 10px;
+}
+
+.btn-group button {
+  flex: 1;
+  padding: 10px;
+  border: 1px solid #ddd;
+  background: #f9f9f9;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+
+.btn-group button.active {
+  background: #333;
+  color: white;
+  border-color: #333;
+}
+
+.start-btn {
+  width: 100%;
+  padding: 15px;
+  background: #e67e22;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 1.2rem;
+  font-weight: bold;
+  cursor: pointer;
+  margin-top: 10px;
+}
+
+.start-btn:hover {
+  background: #d35400;
+}
+
+.time-select {
+  width: 100%;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #ddd;
+  font-size: 1rem;
+}
+
+.timer-display {
+  font-size: 1.5rem;
+  font-weight: bold;
+  background: #333;
+  color: #fff;
+  padding: 5px 15px;
+  border-radius: 20px;
+  margin: 10px 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.time-urgent {
+  color: #ff4d4d;
+  animation: blink 1s infinite;
+}
+
+@keyframes blink {
+  50% { opacity: 0.5; }
+}
+
+/* 규칙 버튼 스타일 */
+.rules-btn {
+  width: 100%;
+  padding: 12px;
+  background: #7f8c8d;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  cursor: pointer;
+  margin-top: 10px;
+}
+
+.rules-btn:hover {
+  background: #95a5a6;
+}
+
+/* 모달 레이아웃 */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.7); /* 배경 어둡게 */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 100;
+}
+
+.modal-content {
+  background: white;
+  padding: 30px;
+  border-radius: 15px;
+  width: 90%;
+  max-width: 600px;
+  text-align: left;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+}
+
+.rules-list {
+  margin: 20px 0;
+  padding-left: 20px;
+  line-height: 1.6;
+}
+
+.rules-list li {
+  margin-bottom: 10px;
+}
+
+.close-btn {
+  width: 100%;
+  padding: 10px;
+  background: #333;
+  color: white;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.game-header {
+  width: 100%;
+  height: 80px; /* 고정 높이 확보 */
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 20px;
+  background: #2c3e50;
+  color: white;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+}
+
+.header-center {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* 글자가 세로로 꺾이는 현상 방지 */
+.status-container {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap; 
+}
+
+.next-label {
+  font-size: 1.1rem;
+  color: #bdc3c7;
+}
+
+.player-turn {
+  font-size: 1.4rem;
+  font-weight: 800;
+  padding: 4px 12px;
+  border-radius: 6px;
+}
+
+.player-turn.black { background: #000; color: #fff; }
+.player-turn.white { background: #fff; color: #000; }
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.timer-box {
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 1.5rem;
+  font-weight: bold;
+  background: #34495e;
+  padding: 5px 12px;
+  border-radius: 8px;
+  min-width: 100px;
+  text-align: center;
+}
+
+.timer-box.urgent {
+  color: #e74c3c;
+  animation: blinker 1s linear infinite;
+}
+
+@keyframes blinker {
+  50% { opacity: 0.3; }
+}
+
+.header-reset-btn {
+  padding: 8px 15px;
+  background: #e67e22;
+  border: none;
+  border-radius: 5px;
+  color: white;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+/* 모바일 대응: 헤더가 너무 좁으면 폰트 크기 축소 */
+@media (max-width: 600px) {
+  .game-header { padding: 0 10px; height: 60px; }
+  .logo { display: none; } /* 로고 숨겨서 공간 확보 */
+  .next-label { font-size: 0.9rem; }
+  .player-turn { font-size: 1.1rem; }
+  .timer-box { font-size: 1.1rem; min-width: 70px; }
+}
